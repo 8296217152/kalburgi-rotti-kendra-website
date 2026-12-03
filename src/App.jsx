@@ -3,6 +3,7 @@ import { useState } from "react";
 import "./App.css";
 
 import foodHome from "./assets/food-Home.png";
+import logo from "./assets/Logo.Png";
 import menuBanner from "./assets/food_menu.png";
 
 
@@ -21,11 +22,13 @@ const products = [
     id: 1,
     name: "Jolada Rotti",
     kn: "ಜೋಳದ ರೊಟ್ಟಿ",
-    price: 7,
+    price: 8,
     unit: "1 Piece",
+    minOrder: 25,
     image: joladaRotti,
     emoji: "🫓"
   },
+
 
 
   {
@@ -34,6 +37,7 @@ const products = [
   kn: "ಸಜ್ಜೆ ರೊಟ್ಟಿ",
   price: 8,
   unit: "1 Piece",
+  minOrder: 25,
   image: sajjeRotti,
   emoji: "🫓"
 },
@@ -45,6 +49,7 @@ const products = [
   kn: "ಸೇಂಗಾ ಹೋಳಿಗೆ",
   price: 25,
   unit: "1 Piece",
+  minOrder: 5,
   image: sengaHolgi,
   emoji: "🥞"
 },
@@ -53,19 +58,18 @@ const products = [
   id: 4,
   name: "Shenga Chutney",
   kn: "ಶೇಂಗಾ ಚಟ್ನಿ",
-  price: 59,
+  price: 35,
   unit: "100 Grams",
   image: shengaChutney,
   emoji: "🥣"
 },
 
 
-
   {
   id: 5,
   name: "Agasi Chutney",
   kn: "ಅಗಸಿ ಚಟ್ನಿ",
-  price: 49,
+  price: 35,
   unit: "100 Grams",
   image: agasiChutney,
   emoji: "🥣"
@@ -135,6 +139,11 @@ function App() {
   const [notice, setNotice] = useState("");
   const [payment, setPayment] = useState("Cash on Delivery");
 
+
+//  Free gift selection
+const [selectedFreeGift, setSelectedFreeGift] = useState("");
+
+
   const [customer, setCustomer] = useState({
     name: "",
     phone: "",
@@ -142,52 +151,84 @@ function App() {
     landmark: "",
   });
 
+
   const [customerLocation, setCustomerLocation] = useState(null);
   const [locationStatus, setLocationStatus] = useState("Location not selected");
   const [locationLoading, setLocationLoading] = useState(false);
 
   const t = content[language];
 
-  const cartCount = cart.reduce(
-    (sum, item) => sum + item.quantity,
-    0
+  const cartCount = cart.length;
+
+  
+
+const subtotal = cart.reduce(
+  (sum, item) => sum + item.price * item.quantity,
+  0
+);
+
+// Free gift eligibility
+const isFreeGiftEligible = subtotal >= 599;
+
+
+
+ 
+function addToCart(product) {
+  const minimumQuantity = product.minOrder || 1;
+
+  setCart((previous) => {
+    const existing = previous.find(
+      (item) => item.id === product.id
+    );
+
+    if (existing) {
+      return previous.map((item) =>
+        item.id === product.id
+          ? {
+              ...item,
+              quantity: item.quantity + minimumQuantity
+            }
+          : item
+      );
+    }
+
+
+
+    return [
+      ...previous,
+      { ...product, quantity: minimumQuantity }
+    ];
+  });
+
+  setNotice(
+    `${product.name} (${minimumQuantity} pieces) added to cart`
   );
 
-  const subtotal = cart.reduce(
-    (sum, item) => sum + item.price * item.quantity,
-    0
-  );
+  setTimeout(() => setNotice(""), 2000);
+}
 
-  function addToCart(product) {
-    setCart((previous) => {
-      const existing = previous.find((item) => item.id === product.id);
 
-      if (existing) {
-        return previous.map((item) =>
-          item.id === product.id
-            ? { ...item, quantity: item.quantity + 1 }
-            : item
-        );
-      }
-
-      return [...previous, { ...product, quantity: 1 }];
-    });
-
-    setNotice(`${product.name} added to cart`);
-    setTimeout(() => setNotice(""), 2000);
-  }
 
   function updateQuantity(id, amount) {
-    setCart((previous) =>
-      previous
-        .map((item) =>
-          item.id === id
-            ? { ...item, quantity: item.quantity + amount }
-            : item
+  setCart((previous) =>
+    previous.map((item) => {
+      if (item.id !== id) return item;
+
+      const product = products.find((p) => p.id === id);
+      const minimumQuantity = product?.minOrder || 1;
+
+      return {
+        ...item,
+        quantity: Math.max(
+          minimumQuantity,
+          item.quantity + amount
         )
-        .filter((item) => item.quantity > 0)
-    );
-  }
+      };
+    })
+  );
+}
+
+
 
   function removeItem(id) {
     setCart((previous) => previous.filter((item) => item.id !== id));
@@ -264,6 +305,14 @@ function App() {
       return;
     }
 
+
+    // FREE GIFT VALIDATION
+if (isFreeGiftEligible && !selectedFreeGift) {
+  alert("Please select your free gift before placing the order.");
+  return;
+}
+
+
     const tomorrow = new Date();
     tomorrow.setDate(tomorrow.getDate() + 1);
 
@@ -273,12 +322,28 @@ function App() {
       year: "numeric",
     });
 
+
     const orderItems = cart
       .map(
         (item) =>
           `${item.name} x ${item.quantity} = Rs. ${item.price * item.quantity}`
       )
       .join("\n");
+
+
+
+      // FREE GIFT DETAILS
+const freeGiftDetails = {
+  "Senga Holgi": "Senga Holgi x 1 Piece = Rs. 0 (FREE)",
+  "Shenga Chutney": "Shenga Chutney x 100g = Rs. 0 (FREE)",
+  "Agasi Chutney": "Agasi Chutney x 100g = Rs. 0 (FREE)",
+};
+
+const freeGiftOrderLine = isFreeGiftEligible
+  ? `FREE GIFT: ${freeGiftDetails[selectedFreeGift]}`
+  : "Not eligible (Minimum order Rs. 599)";
+
+
 
     const locationLink =
       `https://www.google.com/maps?q=${customerLocation.latitude},${customerLocation.longitude}`;
@@ -307,6 +372,10 @@ ${locationLink}
 *ORDER SUMMARY*
 
 ${orderItems}
+
+*FREE GIFT*
+
+${freeGiftOrderLine}
 
 ================================
 
@@ -343,15 +412,15 @@ ${
 
 Thank you!
 
+
 KALBURGI ROTTI KENDRA
 `;
 
     const whatsappURL =
-      `https://wa.me/918792241172?text=${encodeURIComponent(message)}`;
+  `https://wa.me/918792241172?text=${encodeURIComponent(message)}`;
 
-    window.open(whatsappURL, "_blank", "noopener,noreferrer");
+window.location.href = whatsappURL;
   }
-
 
 
   return (<div className="website">
@@ -359,9 +428,26 @@ KALBURGI ROTTI KENDRA
       
 {/* NAVBAR - LOGO ONLY */}
 
-<header className="navbar">
+{/* <header className="navbar">
   <a href="#home" className="logo">
     <span className="logo-icon">🌾</span>
+    <div className="logo-text">
+      <h2>KALBURGI</h2>
+      <span>ROTTI KENDRA</span>
+    </div>
+  </a>
+</header> */}
+
+
+
+<header className="navbar">
+  <a href="#home" className="logo">
+    <img
+      src={logo}
+      alt="Kalburgi Rotti Kendra"
+      className="navbar-logo"
+    />
+
     <div className="logo-text">
       <h2>KALBURGI</h2>
       <span>ROTTI KENDRA</span>
@@ -428,6 +514,7 @@ KALBURGI ROTTI KENDRA
 
   </div>
 
+
   <nav className="nav-links">
     <a href="#home">{t.home}</a>
     <a href="#menu">{t.menu}</a>
@@ -439,77 +526,93 @@ KALBURGI ROTTI KENDRA
 
 
 
-    
       <main>
-        {/* HERO */}
-        <section className="hero" id="home">
-          <div className="hero-content">
-            <span className="hero-label">🌿 {t.heroTag}</span>
-            <h1>{t.heroTitle}</h1>
-            <p>{t.heroDescription}</p>
 
-            <div className="hero-actions">
-              <a href="#menu" className="primary-button">
-                {t.orderNow} →
-              </a>
-              <span className="delivery-note">🛵 {t.deliveryText}</span>
-            </div>
+  {/* HERO */}
+  <section className="hero" id="home">
+    <div className="hero-content">
+      <span className="hero-label">🌿 {t.heroTag}</span>
 
-            <div className="hero-features">
-              <span>✓ Traditional Food</span>
-              <span>✓ Fresh Preparation</span>
-              <span>✓ Home Delivery</span>
-            </div>
-          </div>
+      <h1>{t.heroTitle}</h1>
 
+      <p>{t.heroDescription}</p>
 
+      <div className="hero-actions">
+        <a href="#menu" className="primary-button">
+          {t.orderNow} →
+        </a>
 
-         <div className="hero-food">
-  <img
-    src={foodHome}
-    alt="Traditional Jolada Rotti, Sajje Rotti, Senga Holgi and chutneys"
-    className="hero-collage"
-  />
-</div>
+        <span className="delivery-note">
+          🛵 {t.deliveryText}
+        </span>
+      </div>
 
+      <div className="hero-features">
+        <span>✓ Traditional Food</span>
+        <span>✓ Fresh Preparation</span>
+        <span>✓ Home Delivery</span>
+      </div>
+    </div>
 
-
-        </section>
-
-        {/* DELIVERY INFORMATION */}
-        <section className="delivery-strip">
-          <div>🛵 <strong>Home Delivery Only</strong></div>
-          <div>📅 <strong>Next-Day Delivery</strong></div>
-          <div>📍 <strong>Location-Based Delivery Charges</strong></div>
-          <div>💳 <strong>COD + UPI</strong></div>
-        </section>
-
-        {/* MENU */}
-        <section className="menu-section" id="menu">
-          <div className="section-heading">
-            <span>{t.menuTag}</span>
-            <h2>{t.menuTitle}</h2>
-            <p>{t.menuDescription}</p>
-          </div>
+    <div className="hero-food">
+      <img
+        src={foodHome}
+        alt="Traditional Jolada Rotti, Sajje Rotti, Senga Holgi and chutneys"
+        className="hero-collage"
+      />
+    </div>
+  </section>
 
 
 
-
-<div className="food-collage-section">
-  <img
-    src={menuBanner}
-    alt="Traditional North Karnataka food"
-    className="food-collage-image"
-  />
-</div>
-
-
-
+ {/* DELIVERY INFORMATION */}
+<section className="delivery-strip">
+  <div>🛵 <strong>Home Delivery Only</strong></div>
+  <div>📅 <strong>Next-Day Delivery</strong></div>
+  <div>📍 <strong>Location-Based Delivery Charges</strong></div>
+  <div>🛵 <strong>Delivery Charges Applicable Above 10 km</strong></div>
+  <div>🎉 <strong>FREE Delivery Within 10 km</strong></div>
+  <div>💳 <strong>COD + UPI</strong></div>
+</section>
 
 
+ {/* MENU */}
+<section className="menu-section" id="menu">
+  <div className="section-heading">
+    <span>{t.menuTag}</span>
+    <h2>{t.menuTitle}</h2>
+    <p>{t.menuDescription}</p>
+  </div>
+  
+
+  {/* FREE GIFT PROMOTION */}
+  <div className="menu-offer-banner">
+    <div className="offer-icon">🎁</div>
+
+    <div className="offer-content">
+      <h3>Special Offer – Get a FREE Gift!</h3>
+      <p>
+        Shop for ₹599 or more and choose any ONE free gift:
+      </p>
+      <strong>
+        Senga Holgi (1 Piece) | Shenga Chutney (100g) |
+        Agasi Chutney (100g)
+      </strong>
+    </div>
+  </div>
+
+  <div className="food-collage-section">
+    <img
+      src={menuBanner}
+      alt="Traditional North Karnataka food"
+      className="food-collage-image"
+    />
+  </div>
 
 
-          <div className="product-grid">
+
+
+<div className="product-grid">
   {products.map((product) => (
     <article className="product-card" key={product.id}>
 
@@ -523,22 +626,22 @@ KALBURGI ROTTI KENDRA
         ) : (
           <span className="product-emoji">{product.emoji}</span>
         )}
-
-        <span className="product-category">
-          {product.id <= 2
-            ? "Traditional Rotti"
-            : product.id === 3
-            ? "Traditional Sweets"
-            : "Chutney"}
-        </span>
       </div>
 
       <div className="product-details">
         <h3>
           {language === "en" ? product.name : product.kn}
         </h3>
-        <p>{product.unit}</p>
 
+        {product.minOrder && (
+          <p className="minimum-order">
+            Minimum order: {product.minOrder} pieces
+          </p>
+        )}
+
+
+
+        <p>{product.unit}</p>
         <div className="product-bottom">
           <strong>₹{product.price}</strong>
           <button
@@ -579,6 +682,7 @@ KALBURGI ROTTI KENDRA
           </div>
         </section>
 
+
         {/* DELIVERY */}
         <section className="delivery-section">
           <div className="delivery-icon">🛵</div>
@@ -589,6 +693,7 @@ KALBURGI ROTTI KENDRA
             {t.orderNow} →
           </a>
         </section>
+
 
         {/* CONTACT */}
         <section className="contact-section" id="contact">
@@ -611,6 +716,7 @@ KALBURGI ROTTI KENDRA
           </div>
         </section>
       </main>
+
 
       {/* FOOTER */}
       <footer className="footer">
@@ -676,6 +782,8 @@ KALBURGI ROTTI KENDRA
                   Explore Menu
                 </button>
               </div>
+
+
             ) : (
               <>
                 <div className="cart-products">
@@ -704,6 +812,8 @@ KALBURGI ROTTI KENDRA
                         </div>
                       </div>
 
+
+
                       <div className="cart-product-price">
                         <strong>₹{item.price * item.quantity}</strong>
                         <button
@@ -728,6 +838,7 @@ KALBURGI ROTTI KENDRA
                     placeholder="Enter your full name"
                     required
                   />
+
 
                   <label htmlFor="customer-phone">Mobile Number *</label>
                   <input
@@ -779,18 +890,7 @@ KALBURGI ROTTI KENDRA
 
                     {customerLocation && (
                       <div className="location-details">
-                        {/* <p>
-                          Latitude: {customerLocation.latitude.toFixed(6)}
-                        </p>
 
-                        <p>
-                          Longitude: {customerLocation.longitude.toFixed(6)}
-                        </p>
-
-                        <p>
-                          GPS accuracy: approximately{" "}
-                          {Math.round(customerLocation.accuracy)} metres
-                        </p> */}
 
                         <a
                           href={`https://www.google.com/maps?q=${customerLocation.latitude},${customerLocation.longitude}`}
@@ -849,31 +949,78 @@ KALBURGI ROTTI KENDRA
                     />
                     UPI Payment (Google Pay / PhonePe)
                   </label>
+                  
 
-                  {/* BILL SUMMARY */}
-                  <div className="order-bill">
-                    <div>
-                      <span>Food Subtotal</span>
-                      <strong>₹{subtotal}</strong>
-                    </div>
 
-                    <div>
-                      <span>Delivery Charge</span>
-                      <strong>To be confirmed</strong>
-                    </div>
+                 {/* FREE GIFT OFFER */}
+{isFreeGiftEligible && (
+  <div className="free-gift-section">
+    <h3>🎁 Congratulations! You unlocked a FREE gift!</h3>
+    <p>Choose any ONE free item:</p>
 
-                    <div className="bill-total">
-                      <span>Final Amount</span>
-                      <strong>To be confirmed</strong>
-                    </div>
-                  </div>
+    <label>
+      <input
+        type="radio"
+        name="freeGift"
+        value="Senga Holgi"
+        checked={selectedFreeGift === "Senga Holgi"}
+        onChange={(e) => setSelectedFreeGift(e.target.value)}
+      />
+      Senga Holgi (1 Piece) - FREE
+    </label>
 
-                  <button
-                    type="submit"
-                    className="checkout-button"
-                  >
-                    Place Order via WhatsApp
-                  </button>
+    <label>
+      <input
+        type="radio"
+        name="freeGift"
+        value="Shenga Chutney"
+        checked={selectedFreeGift === "Shenga Chutney"}
+        onChange={(e) => setSelectedFreeGift(e.target.value)}
+      />
+      Shenga Chutney (100 Grams) - FREE
+    </label>
+
+    <label>
+      <input
+        type="radio"
+        name="freeGift"
+        value="Agasi Chutney"
+        checked={selectedFreeGift === "Agasi Chutney"}
+        onChange={(e) => setSelectedFreeGift(e.target.value)}
+      />
+      Agasi Chutney (100 Grams) - FREE
+    </label>
+  </div>
+)}
+
+
+
+{/* BILL SUMMARY */}
+<div className="order-bill">
+  <div>
+    <span>Food Subtotal</span>
+    <strong>₹{subtotal}</strong>
+  </div>
+
+  <div>
+    <span>Delivery Charge</span>
+    <strong>To be confirmed</strong>
+  </div>
+
+  <div className="bill-total">
+    <span>Final Amount</span>
+    <strong>To be confirmed</strong>
+  </div>
+</div>
+
+<button
+  type="submit"
+  className="checkout-button"
+>
+  Place Order via WhatsApp
+</button>
+
+
 
                   <p className="checkout-hint">
                     Your order details will open in WhatsApp for confirmation.
@@ -891,3 +1038,4 @@ KALBURGI ROTTI KENDRA
 }
 
 export default App;
+
