@@ -3,7 +3,7 @@ import { useState } from "react";
 import "./App.css";
 
 import foodHome from "./assets/food-Home.png";
-import logo from "./assets/Logo.Png";
+import logo from "./assets/Logo.png";
 import menuBanner from "./assets/food_menu.png";
 
 
